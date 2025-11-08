@@ -1,0 +1,150 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+  <meta charset="utf-8"/>
+  <title>Inventory - Java (Spring Boot)</title>
+  <style>
+    body { font-family: Arial, sans-serif; margin: 20px; }
+    table { border-collapse: collapse; width: 100%; margin-top: 10px; }
+    th, td { border: 1px solid #ddd; padding: 8px; text-align: left; }
+    th { background: #f2f2f2; }
+    input, select { padding: 6px; margin: 4px 0; width: 100%; }
+    .form-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; max-width:900px; }
+    .actions { display:flex; gap:8px; margin-top:8px; }
+    .center { margin-left:auto; margin-right:auto; }
+  </style>
+</head>
+<body>
+  <h1>Inventory Management (Java - Spring Boot)</h1>
+  <div class="center">
+    <h3>Add / Update Item</h3>
+    <form id="itemForm" onsubmit="event.preventDefault(); createItem();">
+      <div class="form-grid">
+        <div>
+          <label>Product Code (editable)</label><input id="productCode" required/>
+        </div>
+        <div>
+          <label>Name</label><input id="name" required/>
+        </div>
+        <div>
+          <label>Category</label><input id="category"/>
+        </div>
+        <div>
+          <label>Quantity</label><input id="quantity" type="number" value="0"/>
+        </div>
+        <div>
+          <label>Supplier</label><input id="supplier"/>
+        </div>
+        <div>
+          <label>Price</label><input id="price" type="number" step="0.01" value="0.00"/>
+        </div>
+        <div style="grid-column:span 2;">
+          <label>Location</label><input id="location"/>
+        </div>
+      </div>
+      <div class="actions">
+        <button type="button" onclick="createItem()">Add Item</button>
+        <button type="button" onclick="updateItem()">Update Item (by ID)</button>
+        <input id="updateId" placeholder="ID to update/delete" style="width:160px; padding:6px"/>
+        <button type="button" onclick="deleteItem()">Delete Item</button>
+        <button type="button" onclick="loadItems()">Refresh List</button>
+      </div>
+      <div id="msg" style="margin-top:8px;color:crimson"></div>
+    </form>
+  </div>
+
+  <h3>Inventory List</h3>
+  <div id="table-wrap" class="center" style="max-width:1100px;">
+    <table id="itemsTable">
+      <thead><tr><th>ID</th><th>Product Code</th><th>Name</th><th>Category</th><th>Qty</th><th>Supplier</th><th>Price</th><th>Location</th><th>Actions</th></tr></thead>
+      <tbody>
+        <tr th:each="i : ${items}">
+          <td th:text="${i.id}">1</td>
+          <td th:text="${i.productCode}">PC-001</td>
+          <td th:text="${i.name}">Name</td>
+          <td th:text="${i.category}">Cat</td>
+          <td th:text="${i.quantity}">0</td>
+          <td th:text="${i.supplier}">Sup</td>
+          <td th:text="${i.price}">0.0</td>
+          <td th:text="${i.location}">Loc</td>
+          <td><button type="button" onclick="fillForm([[${i.id}]])">Edit</button></td>
+        </tr>
+      </tbody>
+    </table>
+  </div>
+
+  <script>
+    const api = '/api/items';
+    async function loadItems(){
+      const res = await fetch(api);
+      const data = await res.json();
+      const tbody = document.querySelector('#itemsTable tbody');
+      tbody.innerHTML = '';
+      if(!data.length){ tbody.innerHTML = '<tr><td colspan="9">No items yet.</td></tr>'; return; }
+      data.forEach(i=>{
+        const row = document.createElement('tr');
+        row.innerHTML = `<td>${i.id}</td><td>${i.productCode}</td><td>${i.name}</td><td>${i.category||''}</td><td>${i.quantity}</td><td>${i.supplier||''}</td><td>${i.price}</td><td>${i.location||''}</td><td><button onclick="fillForm(${i.id})">Edit</button></td>`;
+        tbody.appendChild(row);
+      });
+    }
+    function showMsg(t){ document.getElementById('msg').innerText = t; setTimeout(()=>document.getElementById('msg').innerText='',4000); }
+    function readForm(){
+      return {
+        productCode: document.getElementById('productCode').value.trim(),
+        name: document.getElementById('name').value.trim(),
+        category: document.getElementById('category').value.trim(),
+        quantity: parseInt(document.getElementById('quantity').value||0),
+        supplier: document.getElementById('supplier').value.trim(),
+        price: parseFloat(document.getElementById('price').value||0),
+        location: document.getElementById('location').value.trim()
+      };
+    }
+    function clearForm(){
+      ['productCode','name','category','quantity','supplier','price','location','updateId'].forEach(id=>document.getElementById(id).value='');
+    }
+    async function createItem(){
+      const payload = readForm();
+      const res = await fetch(api, { method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      const data = await res.json();
+      if(!res.ok) return showMsg(typeof data === 'string' ? data : (data.error||'Error'));
+      showMsg('Added ID: '+data.id);
+      clearForm(); loadItems();
+    }
+    async function updateItem(){
+      const id = document.getElementById('updateId').value;
+      if(!id) return showMsg('Enter ID to update');
+      const payload = readForm();
+      const res = await fetch(api+'/'+id, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      const data = await res.json();
+      if(!res.ok) return showMsg(typeof data === 'string' ? data : (data.error||'Error updating'));
+      showMsg('Updated ID: '+data.id);
+      clearForm(); loadItems();
+    }
+    async function deleteItem(){
+      const id = document.getElementById('updateId').value;
+      if(!id) return showMsg('Enter ID to delete');
+      if(!confirm('Delete item ID '+id+'?')) return;
+      const res = await fetch(api+'/'+id, { method:'DELETE' });
+      const text = await res.text();
+      if(!res.ok) return showMsg(text || 'Error deleting');
+      showMsg('Deleted');
+      loadItems();
+    }
+    async function fillForm(id){
+      const res = await fetch(api+'/'+id);
+      if(!res.ok) return showMsg('Could not load item');
+      const d = await res.json();
+      document.getElementById('productCode').value = d.productCode || '';
+      document.getElementById('name').value = d.name || '';
+      document.getElementById('category').value = d.category || '';
+      document.getElementById('quantity').value = d.quantity || 0;
+      document.getElementById('supplier').value = d.supplier || '';
+      document.getElementById('price').value = d.price || 0;
+      document.getElementById('location').value = d.location || '';
+      document.getElementById('updateId').value = d.id;
+      window.scrollTo(0,0);
+    }
+    loadItems();
+  </script>
+</body>
+</html>

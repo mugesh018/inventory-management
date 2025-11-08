@@ -1,0 +1,45 @@
+<!doctype html>
+<html xmlns:th="http://www.thymeleaf.org">
+<head><meta charset="utf-8"/><title>Edit Item</title></head>
+<body>
+  <h2>Edit Item</h2>
+  <form onsubmit="event.preventDefault(); submitForm();">
+    <input type="hidden" id="itemId" th:value="${item.id}" />
+    <label>Product Code:</label>
+    <input id="productCode" th:value="${item.productCode}" required/>
+    <label>Name:</label>
+    <input id="name" th:value="${item.name}" required/>
+    <label>Category:</label>
+    <input id="category" th:value="${item.category}"/>
+    <label>Quantity:</label>
+    <input id="quantity" type="number" th:value="${item.quantity}"/>
+    <label>Price:</label>
+    <input id="price" type="number" step="0.01" th:value="${item.price}"/>
+    <label>Supplier:</label>
+    <input id="supplier" th:value="${item.supplier}"/>
+    <label>Location:</label>
+    <input id="location" th:value="${item.location}"/>
+    <button type="button" onclick="submitForm()">Save</button>
+  </form>
+  <script>
+    async function submitForm(){
+      const id = /*[[${item.id}]]*/ document.getElementById('itemId').value;
+      const payload = {
+        productCode: document.getElementById('productCode').value,
+        name: document.getElementById('name').value,
+        category: document.getElementById('category').value,
+        quantity: parseInt(document.getElementById('quantity').value||0),
+        price: parseFloat(document.getElementById('price').value||0),
+        supplier: document.getElementById('supplier').value,
+        location: document.getElementById('location').value
+      };
+      const res = await fetch('/api/items/' + id, { method:'PUT', headers:{'Content-Type':'application/json'}, body:JSON.stringify(payload)});
+      if(res.ok) window.location = '/';
+      else {
+        const txt = await res.text();
+        alert('Error: ' + txt);
+      }
+    }
+  </script>
+</body>
+</html>
